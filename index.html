@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ujian Madrasah Qur'aniyah As-Salam- Rekap</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,Arial;margin:0;background:#f1f5f9;color:#0f172a}
+header{background:#0f766e;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10}header h1{margin:0;font-size:19px}header p{margin:4px 0 0;opacity:.9;font-size:13px}
+.wrap{max-width:1100px;margin:auto;padding:12px}.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+.row{display:flex;gap:8px;flex-wrap:wrap}select,input[type=text],input[type=number]{padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}select{flex:1;min-width:140px}input[type=text]{flex:2;min-width:180px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;padding:11px;border:0;border-radius:10px;background:#e2e8f0;font-weight:700;cursor:pointer}.tabs button.on{background:#0f766e;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}th{background:#0f172a;color:#fff;padding:9px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+.belum td:first-child,.belum td:nth-child(2){background:#fee2e2;color:#b91c1c;font-weight:700}.sudah td:first-child,.sudah td:nth-child(2){background:#dcfce7}
+.btn{padding:8px 12px;border:0;border-radius:8px;cursor:pointer;font-weight:700}.btn-g{background:#0f766e;color:#fff}.btn-o{background:#f59e0b}.btn-r{background:#ef4444;color:#fff}.btn-d{background:#334155;color:#fff}
+.chip{display:inline-block;padding:3px 8px;border-radius:99px;font-size:12px;font-weight:700;background:#e0f2fe}.chip.red{background:#fee2e2;color:#b91c1c}.chip.green{background:#dcfce7;color:#166534}
+.ctl{display:flex;align-items:center;gap:6px}.ctl button{width:34px;height:34px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:18px;font-weight:800;cursor:pointer}.ctl b{min-width:28px;text-align:center;font-size:16px}.nilai{font-size:22px;font-weight:800;color:#0f766e}.huruf{display:flex;flex-wrap:wrap;gap:6px}.huruf button{padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:18px;cursor:pointer}.huruf button.sel{background:#ef4444;color:#fff;border-color:#ef4444}
+.modal{position:fixed;inset:0;background:#0008;display:none;overflow:auto;padding:12px}.modal.open{display:block}.modal .box{max-width:760px;margin:20px auto;background:#fff;border-radius:14px;padding:16px}
+label{font-size:13px;color:#475569;font-weight:700}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.grid2{grid-template-columns:1fr}th,td{font-size:13px}}
+</style></head><body>
+<header><h1>📖 Ujian - MA Qasas</h1><p>11 Penguji • 11 Kelas • Nilai otomatis • Belum ujian = Merah • Sudah ujian pindah ke bawah</p></header>
+<div class="wrap">
+<div class="card"><div class="row">
+<select id="fKelas"><option value="">Semua Kelas (Umum)</option></select>
+<input id="fCari" type="text" placeholder="🔍 Cari nama / NIS...">
+<select id="fUjian"><option value="Baca">Ujian Baca</option><option value="Hafalan">Ujian Hafalan</option><option value="Praktek">Ujian Praktek</option><option value="Tulis">Ujian Tulis</option></select>
+</div><div class="row" style="margin-top:10px">
+<button class="btn btn-g" onclick="exportCSV()">⬇ Export CSV Rekap</button>
+<button class="btn btn-d" onclick="exportJSON()">⬇ Backup JSON</button>
+<button class="btn btn-o" onclick="document.getElementById('imp').click()">⬆ Import Backup</button><input id="imp" type="file" hidden onchange="importJSON(this)">
+<button class="btn btn-r" onclick="if(confirm('Hapus semua nilai?')){localStorage.removeItem('qasas2');location.reload()}">Reset Nilai</button>
+</div></div>
+<div class="tabs"><button id="tDaftar" class="on" onclick="showTab('daftar')">📋 Daftar Siswa</button><button id="tRekap" onclick="showTab('rekap')">📊 Rekapitulasi</button></div>
+<div id="tabDaftar" class="card"><div id="infoKelas" style="margin-bottom:10px"></div><div style="overflow:auto"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Rata-rata Siswa</th><th>Aksi</th></tr></thead><tbody id="tbody"></tbody></table></div></div>
+<div id="tabRekap" class="card" style="display:none">
+<div class="row"><select id="rKelas"><option value="">REKAP UMUM - Semua Kelas (Hanya Kelas, Tanpa Nama)</option></select>
+<select id="rUjian"><option value="Baca">Baca</option><option value="Hafalan">Hafalan</option><option value="Praktek">Praktek</option><option value="Tulis">Tulis</option></select></div>
+<div id="rekapBox" style="margin-top:12px"></div>
+</div>
+</div>
+<div id="modal" class="modal"><div class="box"><div class="row" style="justify-content:space-between"><h2 id="mTitle" style="margin:0"></h2><button class="btn btn-r" onclick="closeModal()">X</button></div><div id="mBody"></div></div></div>
+<script>
+const KELAS=["1","2A","2B","3A","3B","4A","4B","5A","5B","6A","6B"];
+const HAFALAN={"1":"Do'a Anak Sholeh","2A":"Do'aul Mukarror","2B":"Do'aul Mukarror","3A":"Asmaul Husna","3B":"Asmaul Husna","4A":"Surat Pendek","4B":"Surat Pendek","5A":"Surat Yasin","5B":"Surat Yasin","6A":"Surat Al-Mulk","6B":"Surat Al-Mulk"};
+const HURUF=["ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","و","هـ","ء","ي"];
+let SISWA=[];
+`690|Hasanuddin Muhdhor Zaelanii|1
+704|Muhammad Muftil Umam|1
+705|A'ad Husni Mubarok|1
+706|M. Yusuf Tsalis Balya Ramadhan|1
+707|Nur Alif Sudrajad|1
+710|Airlangga Ade Wijaya|1
+711|Muhammad Fata Alfaqih|1
+722|Gaung Lanang Al Kahfi|1
+724|Muhammad Azzam Al Ghifari|1
+726|Muhammad Zayyin Asykarullah|1
+453|Azka Ainur Rohman|2A
+628|M Yahya Isa|2A
+635|M Fathoni Sakhi|2A
+653|M Anwar Zaid|2A
+692|Ahmad Wildan Azki|2A
+694|A. Nadirussofa|2A
+697|Muhammad Yukaif Mazid Tamami|2A
+699|Fatih Khoirul Jinan|2A
+727|Muhammad Faiq Humam|2A
+729|Akmalludin|2A
+620|M Zidan Nur Karim|2B
+643|A Fais Alkholili|2B
+651|A Arsyad Lubab|2B
+693|Fathul Khoir Almufaid|2B
+695|Ridho Anggara|2B
+696|Ahmad Farzan Maulana|2B
+701|Muhammad Zidni Nabil Hanani|2B
+708|Ikhbal Hanafi|2B
+713|Azhar Khoirun Nizam|2B
+715|Febrian Agung Arya Budi|2B
+719|Muhammad Bahrul 'Uluum|2B
+728|Muhammad Falih|2B
+538|Farkhan Muzaki|3A
+544|Tristan Alif Ariansyah|3A
+558|Ridho Setiawan|3A
+566|Ghozy Mustofa Fatihudin Zahdi|3A
+632|M Reiza Miftakhul Ilmi|3A
+634|A Bayu Fadliansyah|3A
+639|Khoirul Naim|3A
+648|Achmad Hafiz|3A
+652|M Uwais Al Qoroni|3A
+709|Muhammad Rizqulloh Albaihaqi|3A
+716|Andika Nur Ramadhan|3A
+717|Alfian Rizki Ainnurrohman|3A
+196|A Farid Muzakki|3B
+530|Raisya Ahmad Sadewa|3B
+587|M Syarif Hidayatullah|3B
+619|Akhmad Kam'an Setiawan|3B
+623|A Baba Dzawil Albab Al Amiri|3B
+636|A Taufik Hidayat Ilhami|3B
+644|M Iqbal Hamdani|3B
+655|M Ibnu Syururi|3B
+667|Muhammad Shofaul Qolbi|3B
+678|M. Nasyad Akrom Jazuli|3B
+689|M. Yusuf Habibie|3B
+725|Deo Muhaimin Fahrul Shidiq|3B
+537|M Faiq Tsaqief|4A
+562|M Fathul Hannan|4A
+605|Ahmad Dahlan|4A
+613|M Zaidan Ghani|4A
+618|M Arja Azka Amani|4A
+627|Jauharul Kamal|4A
+640|M. Sany Wafa As-Shabas|4A
+688|Ahmad Syafiq Alghifari|4A
+714|M. Waffiqnny Ilasubulis Salam|4A
+718|Muhamad Wildan Shofaul 'Azmi|4A
+547|M Dirgam Amanulloh|4B
+606|M Zulfi Rofi'ul Ilmi|4B
+624|M Mu'izzudin Bihubillah|4B
+630|Zacy Ulinnuha|4B
+647|Abdulloh Al Amin|4B
+668|M. Khisnullah|4B
+670|Chabib Al Barri|4B
+686|Muhammad Fahim Jauhar|4B
+473|Najih Zidan Ahmad|5A
+483|M Wafi Rofi'ul 'Ula|5A
+545|Ziyad Aqil Fawwaz|5A
+548|Zidniy Rohman|5A
+550|Naf'an Zidni Kafa|5A
+556|Yusuf Brlian Wibowo|5A
+568|Arga Nicholas Saputra|5A
+570|M Imam Muzaki Addardiri|5A
+626|A Fahris Sidqi|5A
+497|M Arrofiq Ilham|5B
+521|M Rafi Rizkillah|5B
+531|Mufahirul Yahya Dimyati|5B
+596|Minhajul Asfiyak|5B
+610|Ahmad Basya|5B
+612|M Hadrol Mudzakir|5B
+615|Deva Febriansyah|5B
+637|Syirojuddin Abbas|5B
+645|A Agus 'Ali Shohibul B|5B
+654|M Daud Dzakwan|5B
+656|M Alief Ikhwan|5B
+446|M Fatih Al Amin|6A
+447|A Advan Nafis Nurmaula|6A
+476|Bryan Fatih Setya|6A
+478|M Zaky Saputra|6A
+485|M Abdul Hafidz|6A
+488|Saifudin Zuhri|6A
+527|Alfi Khusni Rokhmatulloh|6A
+540|M Ustman Aufa Munir|6A
+533|Muhammad Fadilillah|6B
+539|Mohammad Sifa|6B
+541|Mohammed Maher El Z|6B
+543|Mukhlis Ainur Rofiq|6B
+552|In'am Kamil|6B
+560|Leo Danang Pratama|6B
+575|M Habib Al Azmi|6B
+586|Ahmad Sholih|6B`.trim().split("\n").forEach((l,i)=>{let p=l.split("|");SISWA.push({idx:i,nis:p[0],nama:p[1],kelas:p[2]})});
+let DB={}; try{DB=JSON.parse(localStorage.getItem('qasas2')||'{}')}catch(e){DB={}}
+function save(){localStorage.setItem('qasas2',JSON.stringify(DB));render()}
+function key(nis,ujian){return nis+"_"+ujian}
+function getVal(nis,ujian){return DB[key(nis,ujian)]||{}}
+function clamp(v){return Math.max(50,Math.min(90,v))}
+function calcBaca(v){return {mak:clamp(90-(v.mak||0)*2),taj:clamp(90-(v.taj||0)*2),lan:clamp(90-(v.lan||0)*1)}}
+function calcHafalan(v){let s=0;for(let i=1;i<=4;i++)s+=(10-Math.min(10,v['h'+i]||0));return {total:clamp(s+50),per:[10-Math.min(10,v.h1||0),10-Math.min(10,v.h2||0),10-Math.min(10,v.h3||0),10-Math.min(10,v.h4||0)]}}
+function praktekSubs(k){if(k=="1")return ["Iqomah"];if(k=="2A"||k=="2B")return ["Adzan & Iqomah","Suara"];if(k=="3A"||k=="3B")return ["Niat","Gerakan","Urutan"];if(k=="4A"||k=="4B"||k=="5A"||k=="5B")return ["Niat+Bacaan","Gerakan & Kekhusyukan"];if(k=="6A"||k=="6B")return ["Bacaan","Kelengkapan"];return []}
+function calcPraktek(s,kelas){let subs=praktekSubs(kelas);let vals=subs.map((_,i)=>{if((kelas=="2A"||kelas=="2B")&&i==1)return clamp(s.p1||50);return clamp(90-(s['p'+i]||0)*3)});let avg=vals.reduce((a,b)=>a+b,0)/vals.length;return {vals,avg}}
+function tulisSubs(k){if(k=="2A"||k=="2B")return ["Tajwid","Pegon","Fiqih"];if(["3A","3B","4A","4B"].includes(k))return ["Tajwid","Fiqih"];if(["5A","5B","6A","6B"].includes(k))return ["Tajwid"];return []}
+function calcTulis(v,subIdx){let pg=v['pg'+subIdx]||0;let nps=pg*5;let nis=0;for(let i=1;i<=5;i++)nis+=Number(v['es'+subIdx+'_'+i]||0);let ujian=nps+nis;let lks=Number(v['lks'+subIdx]||0);let raport=lks?Math.min(90,(ujian+lks)/2):ujian;return {nps,nis,ujian,lks,raport}}
+function avgSiswa(nis){let vals=[];let b=calcBaca(getVal(nis,'Baca'));if(DB[key(nis,'Baca')])vals.push(...[b.mak,b.taj,b.lan]);let h=calcHafalan(getVal(nis,'Hafalan'));if(DB[key(nis,'Hafalan')])vals.push(h.total);let s=SISWA.find(x=>x.nis==nis);let p=calcPraktek(getVal(nis,'Praktek'),s.kelas);if(DB[key(nis,'Praktek')])vals.push(p.avg);tulisSubs(s.kelas).forEach((_,i)=>{if(DB[key(nis,'Tulis')]){let t=calcTulis(getVal(nis,'Tulis'),i);vals.push(t.raport)}});return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):"-"}
+function isDone(nis,ujian){return !!DB[key(nis,ujian)]}
+function render(){
+ let fk=document.getElementById('fKelas').value, cari=document.getElementById('fCari').value.toLowerCase(), uj=document.getElementById('fUjian').value;
+ let list=SISWA.filter(s=> (!fk||s.kelas==fk) && (!cari||s.nama.toLowerCase().includes(cari)||s.nis.includes(cari)));
+ list.sort((a,b)=> (isDone(a.nis,uj)?1:0)-(isDone(b.nis,uj)?1:0) || a.idx-b.idx);
+ document.getElementById('infoKelas').innerHTML = fk? `<b>Kelas ${fk}</b> - ${HAFALAN[fk]||''} • ${list.filter(x=>isDone(x.nis,uj)).length}/${list.length} sudah ${uj}` : `Semua kelas • ${list.length} siswa`;
+ document.getElementById('tbody').innerHTML=list.map(s=>{let d=isDone(s.nis,uj);return `<tr class="${d?'sudah':'belum'}"><td>${s.nis}</td><td>${s.nama}</td><td>${s.kelas}</td><td><span class="chip ${d?'green':'red'}">${d?'SUDAH':'BELUM'} ${uj}</span></td><td><b>${avgSiswa(s.nis)}</b></td><td><button class="btn btn-g" onclick="openNilai('${s.nis}')">Nilai ${uj} →</button></td></tr>`}).join('')||'<tr><td colspan=6>Tidak ada siswa</td></tr>';
+ renderRekap();
+}
+function showTab(t){document.getElementById('tabDaftar').style.display=t=='daftar'?'block':'none';document.getElementById('tabRekap').style.display=t=='rekap'?'block':'none';document.getElementById('tDaftar').className=t=='daftar'?'on':'';document.getElementById('tRekap').className=t=='rekap'?'on':''}
+function pm(nis,ujian,field,delta,min,max){let k=key(nis,ujian);DB[k]=DB[k]||{};let v=(DB[k][field]||0)+delta;v=Math.max(min,Math.min(max,v));DB[k][field]=v;save();openNilai(nis,true)}
+function setHuruf(nis,huruf,btn){let k=key(nis,'Baca');DB[k]=DB[k]||{};DB[k].huruf=DB[k].huruf||[];let idx=DB[k].huruf.indexOf(huruf);if(idx>=0){if(!confirm('Huruf '+huruf+' sudah dipilih. Batalkan pilihan ini?'))return;DB[k].huruf.splice(idx,1);DB[k].mak=Math.max(0,(DB[k].mak||0)-1)}else{DB[k].huruf.push(huruf);DB[k].mak=(DB[k].mak||0)+1}save();openNilai(nis,true)}
+function openNilai(nis,keep){let s=SISWA.find(x=>x.nis==nis);let uj=document.getElementById('fUjian').value;let v=getVal(nis,uj);let h=`<h3>${s.nis} - ${s.nama} | Kelas ${s.kelas} | ${uj}</h3>`;
+ if(uj=='Baca'){let c=calcBaca(v);h+=`<p>Pilih huruf yang salah di Makhorijul (1 huruf = 1 kesalahan, tidak bisa dobel, klik lagi untuk batal):</p><div class="huruf">${HURUF.map(hf=>`<button class="${(v.huruf||[]).includes(hf)?'sel':''}" onclick="setHuruf('${nis}','${hf}',this)">${hf}</button>`).join('')}</div><p>Huruf dipilih: <b>${(v.huruf||[]).join(', ')||'-'}</b> • Kesalahan Makhorijul: <b>${v.mak||0}</b></p>`+rowPM(nis,uj,'mak','Makhorijul Huruf (-2)',0,20,c.mak)+rowPM(nis,uj,'taj','Tajwid (-2)',0,20,c.taj)+rowPM(nis,uj,'lan','Kelancaran (-1)',0,40,c.lan)}
+ if(uj=='Hafalan'){let c=calcHafalan(v);h+=`<p><b>${HAFALAN[s.kelas]}</b> • 4 Pertanyaan, masing-masing nilai 10, -1 per salah, maks 10 salah</p>`;for(let i=1;i<=4;i++)h+=rowPM(nis,uj,'h'+i,`Pertanyaan ${i} (-1, maks 10)`,0,10,10-Math.min(10,v['h'+i]||0));h+=`<div class="nilai">Nilai Hafalan: ${c.total} ( ${c.per.join(' + ')} + 50 )</div>`}
+ if(uj=='Praktek'){let subs=praktekSubs(s.kelas);let c=calcPraktek(v,s.kelas);h+=`<p><b>${s.kelas=="1"?"Iqomah":s.kelas=="2A"||s.kelas=="2B"?"Adzan & Iqomah + Suara":s.kelas.startsWith("3")?"Praktek Wudhu":s.kelas.startsWith("4")?"Praktek Sholat Subuh":s.kelas.startsWith("5")?"Praktek Sholat Jenazah":"Praktek Tahlil"}</b></p>`;subs.forEach((nm,i)=>{if((s.kelas=="2A"||s.kelas=="2B")&&i==1){h+=`<div class="card"><label>Suara - Input langsung 50-90 (tanpa pengurangan)</label><div class="row"><input type="number" min="50" max="90" value="${v.p1||70}" onchange="let k=key('${nis}','Praktek');DB[k]=DB[k]||{};DB[k].p1=Math.max(50,Math.min(90,Number(this.value)));save();openNilai('${nis}',true)"><span class="nilai">${c.vals[i]}</span></div></div>`}else{h+=rowPM(nis,uj,'p'+i,`${nm} (-3)`,0,14,c.vals[i])}});h+=`<div class="nilai">Nilai Raport Praktek: ${c.avg.toFixed(1)} ( ${c.vals.join(' + ')} ) : ${subs.length}</div>`}
+ if(uj=='Tulis'){let subs=tulisSubs(s.kelas);if(!subs.length)h+=`<p>Kelas 1 tidak ada Ujian Tulis.</p>`;subs.forEach((nm,i)=>{let t=calcTulis(v,i);h+=`<div class="card"><h3>${nm}</h3><label>PG Benar (0-10) - tombol +/- , tiap benar = 5</label>${rowPM(nis,uj,'pg'+i,'PG Benar',0,10,t.nps)}<label>Isian - 5 soal, pilih nilai per soal</label>${[1,2,3,4,5].map(q=>`<div class="row" style="margin:6px 0"><span style="min-width:70px">Soal ${q}</span><select onchange="let k=key('${nis}','Tulis');DB[k]=DB[k]||{};DB[k]['es${i}_${q}']=Number(this.value);save();openNilai('${nis}',true)"><option value="10" ${v['es'+i+'_'+q]==10?'selected':''}>Sempurna 10</option><option value="7" ${v['es'+i+'_'+q]==7?'selected':''}>Kurang Sempurna 7</option><option value="5" ${v['es'+i+'_'+q]==5?'selected':''}>Setengah Benar 5</option><option value="0" ${v['es'+i+'_'+q]==0?'selected':''}>Salah 0</option></select></div>`).join('')}<label>Nilai LKS (0-100)</label><input type="number" value="${v['lks'+i]||''}" placeholder="Isi LKS, misal 80" onchange="let k=key('${nis}','Tulis');DB[k]=DB[k]||{};DB[k]['lks${i}']=Number(this.value);save();openNilai('${nis}',true)"><p>NPG ${t.nps} + NIS ${t.nis} = ${t.ujian} | LKS ${t.lks} | <b class="nilai">Raport: ${t.raport.toFixed(1)}</b></p></div>`})}
+ h+=`<div class="row" style="margin-top:14px"><button class="btn btn-g" onclick="closeModal();save()">✅ Simpan & Tutup</button><button class="btn btn-r" onclick="delete DB[key('${nis}','${uj}')];save();closeModal()">Hapus Nilai Ini</button></div>`;
+ document.getElementById('mTitle').innerText=`Nilai - ${uj}`;document.getElementById('mBody').innerHTML=h;document.getElementById('modal').classList.add('open');
+}
+function rowPM(nis,uj,field,label,min,max,nilai){let v=getVal(nis,uj);return `<div class="card"><div class="row" style="justify-content:space-between"><b>${label}</b><span class="nilai">${nilai}</span></div><div class="ctl"><button onclick="pm('${nis}','${uj}','${field}',-1,${min},${max})">-</button><b>${v[field]||0} salah</b><button onclick="pm('${nis}','${uj}','${field}',1,${min},${max})">+</button><span style="font-size:13px;color:#64748b">Nilai otomatis</span></div></div>`}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+function renderRekap(){
+ let rk=document.getElementById('rKelas').value, uj=document.getElementById('rUjian').value;
+ let list=SISWA.filter(s=>!rk||s.kelas==rk);
+ if(!rk){let rows=KELAS.map(k=>{let ss=SISWA.filter(x=>x.kelas==k);let vals={};if(uj=='Baca'){let m=ss.map(s=>calcBaca(getVal(s.nis,'Baca'))).filter((_,i)=>DB[key(ss[i].nis,'Baca')]);let avg=a=>m.length?(m.reduce((x,y)=>x+y[a],0)/m.length).toFixed(1):'-';return `<tr><td><b>Kelas ${k}</b></td><td>${avg('mak')}</td><td>${avg('taj')}</td><td>${avg('lan')}</td><td>${ss.filter(s=>DB[key(s.nis,'Baca')]).length}/${ss.length} sudah</td></tr>`}
+ if(uj=='Hafalan'){let m=ss.map(s=>calcHafalan(getVal(s.nis,'Hafalan'))).filter((_,i)=>DB[key(ss[i].nis,'Hafalan')]);let a=m.length?(m.reduce((x,y)=>x+y.total,0)/m.length).toFixed(1):'-';return `<tr><td><b>Kelas ${k}</b></td><td colspan=3>Rata-rata Hafalan: ${a}</td><td>${m.length}/${ss.length} sudah</td></tr>`}
+ if(uj=='Praktek'){let m=ss.map(s=>calcPraktek(getVal(s.nis,'Praktek'),k)).filter((_,i)=>DB[key(ss[i].nis,'Praktek')]);let a=m.length?(m.reduce((x,y)=>x+y.avg,0)/m.length).toFixed(1):'-';return `<tr><td><b>Kelas ${k}</b></td><td colspan=3>Rata-rata Praktek: ${a}</td><td>${m.length}/${ss.length} sudah</td></tr>`}
+ if(uj=='Tulis'){let subs=tulisSubs(k);let av=subs.map((_,i)=>{let m=ss.map(s=>calcTulis(getVal(s.nis,'Tulis'),i)).filter((_,j)=>DB[key(ss[j].nis,'Tulis')]);return m.length?(m.reduce((x,y)=>x+y.raport,0)/m.length).toFixed(1):'-'});return `<tr><td><b>Kelas ${k}</b></td><td colspan=3>${subs.map((s,i)=>s+': '+av[i]).join(' | ')||'Tidak ada Tulis'}</td><td>${ss.filter(s=>DB[key(s.nis,'Tulis')]).length}/${ss.length} sudah</td></tr>`}}).join('');
+ document.getElementById('rekapBox').innerHTML=`<p><b>REKAP UMUM - Hanya per Kelas (tanpa nama siswa)</b></p><table><thead><tr><th>Kelas</th><th colspan=3>Rata-rata Per Kelas</th><th>Progres</th></tr></thead><tbody>${rows}</tbody></table>`;return}
+ let head= uj=='Baca'?`<th>Makhorijul</th><th>Tajwid</th><th>Kelancaran</th><th>Rata-rata Siswa</th>`:uj=='Hafalan'?`<th>Hafalan</th><th>Rata-rata Siswa</th>`:uj=='Praktek'?`<th>Praktek (Raport)</th><th>Rata-rata Siswa</th>`:`<th>${tulisSubs(rk).map(s=>s+' (Raport)').join('</th><th>')}</th><th>Rata-rata Siswa</th>`;
+ let rows=list.map(s=>{let d=DB[key(s.nis,uj)];if(uj=='Baca'){let c=calcBaca(getVal(s.nis,uj));return `<tr class="${d?'sudah':'belum'}"><td>${s.nis}</td><td>${s.nama}</td><td>${d?c.mak:'-'}</td><td>${d?c.taj:'-'}</td><td>${d?c.lan:'-'}</td><td>${d?((c.mak+c.taj+c.lan)/3).toFixed(1):'-'}</td></tr>`}
+ if(uj=='Hafalan'){let c=calcHafalan(getVal(s.nis,uj));return `<tr class="${d?'sudah':'belum'}"><td>${s.nis}</td><td>${s.nama}</td><td>${d?c.total:'-'}</td><td>${d?c.total:'-'}</td></tr>`}
+ if(uj=='Praktek'){let c=calcPraktek(getVal(s.nis,uj),s.kelas);return `<tr class="${d?'sudah':'belum'}"><td>${s.nis}</td><td>${s.nama}</td><td>${d?c.avg.toFixed(1)+' ('+c.vals.join('+')+')':'-'}</td><td>${d?c.avg.toFixed(1):'-'}</td></tr>`}
+ if(uj=='Tulis'){let cells=tulisSubs(rk).map((_,i)=>{let t=calcTulis(getVal(s.nis,uj),i);return `<td>${d?t.raport.toFixed(1):'-'}</td>`}).join('');return `<tr class="${d?'sudah':'belum'}"><td>${s.nis}</td><t
